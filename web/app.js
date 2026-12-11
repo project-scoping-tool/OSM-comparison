@@ -157,8 +157,10 @@ function landUseCard(question, jurisdiction, lon, lat, matchedAddress, pst, osm,
     : pst.weightedAverage == null
     ? `<p class="unavailable">No EPA block group intersects the drawn project area.</p>`
     : `<div class="answer"${answerStyle}>${escapeHtml(pst.answer)}</div>
-       <p>Area-weighted index ${fmt(pst.weightedAverage)} / 10 across ${pst.regionCount} block group(s). Source: EPA Smart
-       Location Database / Layer 7 — Land Use Diversity (D2B_E8MIXA), jobs-to-housing entropy.</p>
+       <p>Weighted average index: <strong>${fmt(pst.weightedAverage)} / 10</strong>. Each block group below is weighted by
+       how much of its area falls inside the drawn project area, then averaged across all ${pst.regionCount} intersecting
+       block group(s). Source: EPA Smart Location Database / Layer 7 — Land Use Diversity (D2B_E8MIXA), jobs-to-housing
+       entropy.</p>
        ${landUseRegionTable(pst.matched, classBreaks)}
        ${landUseLegend(classBreaks)}`;
 
