@@ -19,7 +19,7 @@ const combinedSource =
   "\n" +
   fs.readFileSync(path.join(WEB, "calc.js"), "utf8") +
   "\nmodule.exports = { GeoUtils, countPolygonsWithin, countPointsWithin, countLinesWithin, " +
-  "countGeoJsonAreaOrPointWithin, countGeoJsonPointsWithin, countGeoJsonLinesWithin, " +
+  "countPstAreaOrPointWithin, countGeoJsonAreaOrPointWithin, countGeoJsonPointsWithin, countGeoJsonLinesWithin, " +
   "calcPstLandUseDiversity, calcOsmLandUseMix, bucketLandUse };\n";
 const combinedPath = path.join(require("os").tmpdir(), "pst_osm_lib_combined.js");
 fs.writeFileSync(combinedPath, combinedSource);
@@ -28,6 +28,7 @@ const {
   countPolygonsWithin,
   countPointsWithin,
   countLinesWithin,
+  countPstAreaOrPointWithin,
   countGeoJsonAreaOrPointWithin,
   countGeoJsonPointsWithin,
   countGeoJsonLinesWithin,
@@ -54,16 +55,21 @@ async function geocode(address) {
   return { lon: best.location.x, lat: best.location.y, matchedAddress: best.address };
 }
 
-async function testRegion(label, address, geoidPrefix, osmPrefix) {
+async function testRegion(label, address, geoidPrefix, osmPrefix, pstPrefix) {
   console.log(`\n=== ${label}: "${address}" ===`);
   const { lon, lat, matchedAddress } = await geocode(address);
   console.log("geocoded:", matchedAddress, lon, lat);
 
-  // Schools (PST only meaningful for Clark County; still run for Washoe to
-  // confirm it doesn't throw -- the "no coverage" case is a UI-level
-  // decision in app.js, not something these pure functions need to know).
-  const schools = readJson(path.join(PST, "clark_county_schools.json")).features.map((f) => ({ name: f.name, ring: f.rings[0] }));
-  const pstSchools = countPolygonsWithin(schools, lon, lat, 0.5);
+  // Schools -- Washoe's PST file is points, not ring polygons (no campus
+  // footprint layer there), so this uses the same ring-or-point counter
+  // SchoolsQueryService's Dart loader and app.js's loadPstSchools() do.
+  const schools = readJson(path.join(PST, `${pstPrefix}_schools.json`)).features.map((f) => ({
+    name: f.name,
+    ring: f.rings ? f.rings[0] : undefined,
+    lon: f.lon,
+    lat: f.lat,
+  }));
+  const pstSchools = countPstAreaOrPointWithin(schools, lon, lat, 0.5);
   console.log("PST schools within 0.5mi:", pstSchools.matched.length);
 
   const osmSchools = readJson(path.join(OSM, `${osmPrefix}_schools.geojson`)).features;
@@ -71,20 +77,20 @@ async function testRegion(label, address, geoidPrefix, osmPrefix) {
   console.log("OSM schools within 0.5mi:", osmSchoolsResult.matched.length, "(nearby context:", osmSchoolsResult.nearby.length, ")");
 
   // Parks
-  const parks = readJson(path.join(PST, "clark_county_parks.json")).features.map((f) => ({ name: f.name, ring: f.rings[0] }));
+  const parks = readJson(path.join(PST, `${pstPrefix}_parks.json`)).features.map((f) => ({ name: f.name, ring: f.rings[0] }));
   const pstParks = countPolygonsWithin(parks, lon, lat, 0.5);
   console.log("PST parks within 0.5mi:", pstParks.matched.length);
   const osmParks = readJson(path.join(OSM, `${osmPrefix}_parks.geojson`)).features;
   console.log("OSM parks within 0.5mi:", countGeoJsonAreaOrPointWithin(osmParks, lon, lat, 0.5).matched.length);
 
   // Bus stops
-  const stops = readJson(path.join(PST, "clark_county_bus_stops.json")).features.map((f) => ({ name: f.name, lon: f.lon, lat: f.lat }));
+  const stops = readJson(path.join(PST, `${pstPrefix}_bus_stops.json`)).features.map((f) => ({ name: f.name, lon: f.lon, lat: f.lat }));
   console.log("PST bus stops within 0.25mi:", countPointsWithin(stops, lon, lat, 0.25).matched.length);
   const osmStops = readJson(path.join(OSM, `${osmPrefix}_bus_stops.geojson`)).features;
   console.log("OSM bus stops within 0.25mi:", countGeoJsonPointsWithin(osmStops, lon, lat, 0.25).matched.length);
 
   // Bike lanes
-  const bikeRaw = readJson(path.join(PST, "clark_county_bike_lanes.json")).features;
+  const bikeRaw = readJson(path.join(PST, `${pstPrefix}_bike_lanes.json`)).features;
   const bikePaths = [];
   for (const f of bikeRaw) for (const p of f.paths) bikePaths.push({ kind: f.kind, path: p });
   console.log("PST bike lanes within 0.25mi:", countLinesWithin(bikePaths, lon, lat, 0.25).matched.length);
@@ -121,8 +127,8 @@ async function testRegion(label, address, geoidPrefix, osmPrefix) {
 }
 
 (async () => {
-  await testRegion("South Las Vegas", "1250 American Pacific Dr, Henderson, NV 89074", "32003", "south_las_vegas");
-  await testRegion("Washoe County", "1 E 1st St, Reno, NV 89501", "32031", "washoe_county");
+  await testRegion("South Las Vegas", "1250 American Pacific Dr, Henderson, NV 89074", "32003", "south_las_vegas", "clark_county");
+  await testRegion("Washoe County", "1 E 1st St, Reno, NV 89501", "32031", "washoe_county", "washoe_county");
   console.log("\nAll smoke tests ran without throwing.");
 })().catch((e) => {
   console.error("SMOKE TEST FAILED:", e);

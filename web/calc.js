@@ -36,6 +36,23 @@ function countPointsWithin(points, lon, lat, bufferMiles) {
   return selectMatchedAndNearby(withDistance, bufferMiles);
 }
 
+// PST schools can be a mix of ring polygons (Clark County campus
+// footprints) and lon/lat points (Washoe County's point-only Schools
+// layer) within the same loaded array -- mirrors
+// SchoolsQueryService's own ring-or-point counting on the Dart side.
+function countPstAreaOrPointWithin(items, lon, lat, bufferMiles) {
+  const withDistance = items.map((item) => {
+    if (item.ring && item.ring.length >= 3) {
+      return { item, distance: GeoUtils.distanceMilesToPolygon(lon, lat, item.ring) };
+    }
+    if (item.lon != null && item.lat != null) {
+      return { item, distance: GeoUtils.distanceMilesHaversine(lon, lat, item.lon, item.lat) };
+    }
+    return { item, distance: Infinity };
+  });
+  return selectMatchedAndNearby(withDistance, bufferMiles);
+}
+
 function countLinesWithin(lines, lon, lat, bufferMiles) {
   const withDistance = lines
     .filter((l) => l.path && l.path.length >= 2)

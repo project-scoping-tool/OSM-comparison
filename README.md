@@ -3,32 +3,60 @@
 Standalone tool. Compares the existing PST (Project Scoping Tool) app's bundled
 datasets against OpenStreetMap data for 5 auto-fill questions:
 
-| Code | Question | PST buffer | PST data source |
-|---|---|---|---|
-| S1 Q6 | Land Use Diversity | n/a (polygon-drawn) | EPA Smart Location Database jobs/housing entropy |
-| S1 Q8 | Schools | 0.5 mi | CCSD campus footprints (Clark County only) |
-| S1 Q9 | Public Parks | 0.5 mi | 6 city/county park layers (Clark County only) |
-| S1 Q10 | Bus Stops | 0.25 mi | RTC "HUB" bus stop points (Clark County only) |
-| S1 Q11 | Bicycle Lanes | 0.25 mi | RTC bike lane + shared-use path lines (Clark County only) |
+| Code | Question | PST buffer | PST data source (Clark County) | PST data source (Washoe County) |
+|---|---|---|---|---|
+| S1 Q6 | Land Use Diversity | n/a (polygon-drawn) | EPA Smart Location Database jobs/housing entropy | same (statewide dataset) |
+| S1 Q8 | Schools | 0.5 mi | CCSD campus footprints | Washoe County GIS Open Data "Schools" (points) |
+| S1 Q9 | Public Parks | 0.5 mi | 6 city/county park layers | Washoe County GIS Open Data "Parks" |
+| S1 Q10 | Bus Stops | 0.25 mi | RTC "HUB" bus stop points | RTC Washoe "bus stops" layer |
+| S1 Q11 | Bicycle Lanes | 0.25 mi | RTC bike lane + shared-use path lines | RTC Washoe "Bicycle_Facilities" layer |
 
-Does **not** modify the PST Flutter app — everything here is a separate,
-self-contained project. Nothing in this folder has been committed or pushed
-to git.
+Does **not** modify the PST Flutter app's *UI* — the only change made there
+was adding the same new Washoe datasets to `assets/data/` and making the 4
+query services jurisdiction-aware (see "Washoe County data" below). Nothing
+in this folder has been committed or pushed to git.
 
-## Why only Clark County has real PST data for 4 of 5 questions
+## Washoe County data
 
-`data_processing/README.md`'s "Geographic scope" section says every
-jurisdiction's data was localized to Clark County or Washoe County — but in
-practice only Land Use Diversity's dataset
-(`nevada_land_use_diversity.json`) actually covers both. Schools, Parks, Bus
-Stops, and Bike Lanes were only ever localized for Clark County. Picking
-Washoe County for one of those in the real PST app today still runs the
-autofill button against Clark County data. This tool does not reproduce
-that bug — it shows "no PST dataset" honestly instead for that
-jurisdiction/question combination, which is itself a useful finding: 4 of 5
-questions currently have **zero** real local coverage for Washoe County, so
-OSM could be filling a genuine gap there, not just offering a second
-opinion.
+Schools, Parks, Bus Stops, and Bike Lanes were only ever localized for
+Clark County (`data_processing/README.md`'s "Geographic scope" section
+claimed otherwise, but only Land Use Diversity's dataset actually covered
+both counties) — picking Washoe County for one of those 4 questions in the
+real PST app silently ran the autofill button against Clark County data,
+producing a meaningless (effectively always-zero) answer for a Washoe
+address with no error or warning. That's a confirmed defect, not a
+documentation gap.
+
+Real Washoe datasets now exist for all 4, downloaded from the links each
+question's own `*-washoe.toml` already pointed to (Washoe County GIS Open
+Data and RTC Washoe's ArcGIS Hub), via
+`data_processing/{Q8,Q9_public_parks,Q10_bus_stops,Q11_bike_lanes}/
+download_*_data_washoe.py`. They were added to both this tool
+(`data/pst/washoe_county_*.json`) and the main Flutter app
+(`assets/data/washoe_county_*.json`), and the 4 Dart query services (plus
+their "view on map" counterparts) now pick Clark vs. Washoe by jurisdiction
+instead of hardcoding Clark County.
+
+One real geometry difference survives into the data, not just a data
+source change: Washoe's "Schools" layer is **points**, with no equivalent
+campus-footprint polygon layer. `SchoolsQueryService` (and this tool's
+`loadPstSchools`/`countPstAreaOrPointWithin`) now count a mix of ring
+polygons (Clark) and points (Washoe) in the same buffer check, rather than
+forcing Washoe's points into a fake polygon shape.
+
+Bike Lanes also required a judgment call: Washoe's single
+"Bicycle_Facilities" layer classifies each segment via a `Field` attribute
+into `On-Road Bike Facility` (→ `bike_lane`), `Separated Bike Path` (→
+`shared_use_path`), or `Planned Bike Facility` (excluded — not yet built,
+so counting it wouldn't be a like-for-like answer to "how many bike lanes
+ARE in the area").
+
+Bus Stops' autofill button is still globally disabled in the real PST app
+for an unrelated, pre-existing reason (its `switch` case in
+`question_section_page.dart` is commented out, for every jurisdiction, not
+just Washoe) — so this fix isn't visible there yet, though the data and
+service are ready. This tool has no such restriction, so Bus Stops works
+normally for both counties here.
 
 ## Regions
 
@@ -149,6 +177,7 @@ browser — useful for checking the counting logic after any edit.
   as the real app (see "Running the comparison tool" above) — only the
   resulting *index* differs in kind between the two sides, not how the
   project area is defined.
-- **Washoe County has zero PST coverage for 4 of 5 questions** — see
-  above. The tool shows this explicitly rather than silently falling back
-  to Clark County data (which is what the real app currently does).
+- **Washoe County's Schools data is geometrically different from Clark
+  County's**, not just a different file — points instead of campus
+  polygons, see "Washoe County data" above. Every other question uses the
+  same geometry type and buffer logic in both counties.

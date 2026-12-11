@@ -85,6 +85,10 @@ function normalizePstPoint(item, matchedSet) {
 function normalizePstLine(item, matchedSet) {
   return { geomType: "line", coords: item.path, matched: matchedSet.has(item), name: item.kind };
 }
+// Schools can be a ring (Clark) or a point (Washoe) -- see loadPstSchools.
+function normalizePstAreaOrPoint(item, matchedSet) {
+  return item.ring ? normalizePstPolygon(item, matchedSet) : normalizePstPoint(item, matchedSet);
+}
 function normalizeOsmFeature(item, matchedSet) {
   const g = item.geometry;
   const name = (item.properties && (item.properties.name || item.properties.landuse)) || "";
@@ -354,19 +358,19 @@ form.addEventListener("submit", async (e) => {
     let pstNormalize = () => [];
     if (jurisdiction.pstHasQuestion) {
       if (questionKey === "schools") {
-        const rings = await loadPstSchools();
-        pst = countPolygonsWithin(rings, lon, lat, question.bufferMiles);
-        pstNormalize = normalizePstPolygon;
+        const items = await loadPstSchools(jurisdictionKey);
+        pst = countPstAreaOrPointWithin(items, lon, lat, question.bufferMiles);
+        pstNormalize = normalizePstAreaOrPoint;
       } else if (questionKey === "parks") {
-        const rings = await loadPstParks();
+        const rings = await loadPstParks(jurisdictionKey);
         pst = countPolygonsWithin(rings, lon, lat, question.bufferMiles);
         pstNormalize = normalizePstPolygon;
       } else if (questionKey === "bus_stops") {
-        const points = await loadPstBusStops();
+        const points = await loadPstBusStops(jurisdictionKey);
         pst = countPointsWithin(points, lon, lat, question.bufferMiles);
         pstNormalize = normalizePstPoint;
       } else if (questionKey === "bike_lanes") {
-        const lines = await loadPstBikeLanes();
+        const lines = await loadPstBikeLanes(jurisdictionKey);
         pst = countLinesWithin(lines, lon, lat, question.bufferMiles);
         pstNormalize = normalizePstLine;
       }

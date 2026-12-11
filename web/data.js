@@ -22,14 +22,12 @@ const JURISDICTIONS = {
   },
 };
 
-// `pstAvailable` reflects a real, surprising gap in the existing app: only
-// Land Use Diversity's local dataset (nevada_land_use_diversity.json)
-// covers both Clark and Washoe counties. Schools/Parks/Bus Stops/Bike
-// Lanes were only ever localized for Clark County
-// (data_processing/README.md "Geographic scope") — picking Washoe County
-// for one of those in the real PST app still runs the autofill button
-// against the Clark County dataset today. This tool does NOT reproduce
-// that bug; it shows "no PST data" honestly for that combination instead.
+// Washoe County now has real local PST datasets for all 5 questions --
+// downloaded from Washoe County GIS Open Data / RTC Washoe (see README.md
+// "Washoe County data" section) and added to both this tool and the main
+// Flutter app's assets/data/, with the 4 query services made jurisdiction-
+// aware. Schools is the one case where the geometry type differs from
+// Clark County: Washoe's "Schools" layer is points, not campus polygons.
 const QUESTIONS = {
   land_use_diversity: {
     code: "S1 Q6",
@@ -44,7 +42,7 @@ const QUESTIONS = {
     kind: "area_or_point",
     bufferMiles: 0.5,
     bucket: (n) => (n === 0 ? "0" : n === 1 ? "1" : ">1"),
-    pstAvailable: { south_las_vegas: true, washoe_county: false },
+    pstAvailable: { south_las_vegas: true, washoe_county: true },
   },
   parks: {
     code: "S1 Q9",
@@ -52,7 +50,7 @@ const QUESTIONS = {
     kind: "area_or_point",
     bufferMiles: 0.5,
     bucket: (n) => (n === 0 ? "0" : n === 1 ? "1" : ">1"),
-    pstAvailable: { south_las_vegas: true, washoe_county: false },
+    pstAvailable: { south_las_vegas: true, washoe_county: true },
   },
   bus_stops: {
     code: "S1 Q10",
@@ -60,7 +58,7 @@ const QUESTIONS = {
     kind: "point",
     bufferMiles: 0.25,
     bucket: (n) => (n === 0 ? "0" : "1 or more"),
-    pstAvailable: { south_las_vegas: true, washoe_county: false },
+    pstAvailable: { south_las_vegas: true, washoe_county: true },
   },
   bike_lanes: {
     code: "S1 Q11",
@@ -68,7 +66,7 @@ const QUESTIONS = {
     kind: "line",
     bufferMiles: 0.25,
     bucket: (n) => (n === 0 ? "0" : "1 or more"),
-    pstAvailable: { south_las_vegas: true, washoe_county: false },
+    pstAvailable: { south_las_vegas: true, washoe_county: true },
   },
 };
 
@@ -86,23 +84,34 @@ async function fetchJsonCached(path) {
 // -- PST-side loaders (assets/data/*.json format, copied verbatim from the
 // Flutter app's bundle) -----------------------------------------------------
 
-async function loadPstSchools() {
-  const d = await fetchJsonCached("../data/pst/clark_county_schools.json");
+// Jurisdiction-aware local-file selection -- mirrors each Dart query
+// service's own `jurisdiction == 'Washoe County' ? washoe : clark` asset
+// path switch (lib/services/schools_query_service.dart and siblings).
+function pstAssetPath(jurisdictionKey, clarkFile, washoeFile) {
+  return jurisdictionKey === "washoe_county" ? `../data/pst/${washoeFile}` : `../data/pst/${clarkFile}`;
+}
+
+// Washoe's "Schools" layer is points, not campus polygons (no equivalent
+// building-footprint layer exists there) -- each feature here is either a
+// `ring` (Clark campus polygons) or a `lon`/`lat` point (Washoe), same dual
+// shape SchoolsQueryService's own loader now returns.
+async function loadPstSchools(jurisdictionKey) {
+  const d = await fetchJsonCached(pstAssetPath(jurisdictionKey, "clark_county_schools.json", "washoe_county_schools.json"));
+  return d.features.map((f) => ({ name: f.name, ring: f.rings ? f.rings[0] : undefined, lon: f.lon, lat: f.lat }));
+}
+
+async function loadPstParks(jurisdictionKey) {
+  const d = await fetchJsonCached(pstAssetPath(jurisdictionKey, "clark_county_parks.json", "washoe_county_parks.json"));
   return d.features.map((f) => ({ name: f.name, ring: f.rings[0] }));
 }
 
-async function loadPstParks() {
-  const d = await fetchJsonCached("../data/pst/clark_county_parks.json");
-  return d.features.map((f) => ({ name: f.name, ring: f.rings[0] }));
-}
-
-async function loadPstBusStops() {
-  const d = await fetchJsonCached("../data/pst/clark_county_bus_stops.json");
+async function loadPstBusStops(jurisdictionKey) {
+  const d = await fetchJsonCached(pstAssetPath(jurisdictionKey, "clark_county_bus_stops.json", "washoe_county_bus_stops.json"));
   return d.features.map((f) => ({ name: f.name, lon: f.lon, lat: f.lat }));
 }
 
-async function loadPstBikeLanes() {
-  const d = await fetchJsonCached("../data/pst/clark_county_bike_lanes.json");
+async function loadPstBikeLanes(jurisdictionKey) {
+  const d = await fetchJsonCached(pstAssetPath(jurisdictionKey, "clark_county_bike_lanes.json", "washoe_county_bike_lanes.json"));
   const paths = [];
   for (const f of d.features) {
     for (const p of f.paths) paths.push({ kind: f.kind, path: p });
