@@ -157,7 +157,7 @@ function landUseCard(question, jurisdiction, lon, lat, matchedAddress, pst, osm,
     : pst.weightedAverage == null
     ? `<p class="unavailable">No EPA block group intersects the drawn project area.</p>`
     : `<div class="answer"${answerStyle}>${escapeHtml(pst.answer)}</div>
-       <p>Weighted average index: <strong>${fmt(pst.weightedAverage)} / 10</strong><br />
+       <p>Weighted average index: <strong>${fmt(pst.weightedAverage)}</strong><br />
        <em>= (index × area + ...) ÷ (area + ...)</em>, using each block group's row below.</p>
        <p>Source: <a href="https://epa.maps.arcgis.com/home/webmap/viewer.html?webmap=137d4e512249480c980e00807562da10" target="_blank" rel="noopener">EPA Smart Location Database / Layer 7 — Land Use Diversity (D2B_E8MIXA)</a>, jobs-to-housing entropy.</p>
        ${landUseRegionTable(pst.matched, classBreaks)}
@@ -182,7 +182,7 @@ function landUseCard(question, jurisdiction, lon, lat, matchedAddress, pst, osm,
       <h3>${question.code} – ${question.label}</h3>
       <p>Matched address: <strong>${escapeHtml(matchedAddress)}</strong> (${lat.toFixed(5)}, ${lon.toFixed(5)}) &mdash; hand-drawn project area, ${pointCount} point(s)</p>
       <div class="result-columns">
-        <div><h4>PST answer (EPA jobs/housing entropy)</h4>${pstBlock}</div>
+        <div><h4>PST answer</h4>${pstBlock}</div>
         <div><h4>OSM-derived (landuse-category mix)</h4>${osmBlock}</div>
       </div>
     </div>`;
@@ -299,7 +299,7 @@ drawCalculateBtn.addEventListener("click", async () => {
       pst.matched.map((m) => ({
         coords: m.clipped,
         fillColor: rgba(colorForClassBreak(m.index, classBreaks)),
-        name: `${m.geoid}: index ${fmt(m.index)} / 10`,
+        name: `${m.geoid}: index ${fmt(m.index)}`,
       }))
     );
     renderSelectedProjectArea(layerPst, drawState.points, [lon, lat]);
