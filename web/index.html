@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PST vs OSM Data Comparison</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>PST vs. OpenStreetMap Data Comparison</h1>
+    <p class="subtitle">
+      Standalone tool — compares the Project Scoping Tool's existing bundled datasets against
+      OpenStreetMap data for 5 auto-fill questions. Does not modify the PST app.
+    </p>
+  </header>
+
+  <form id="controls" autocomplete="off">
+    <label>
+      Jurisdiction
+      <select id="jurisdiction"></select>
+    </label>
+    <label>
+      Question
+      <select id="question"></select>
+    </label>
+    <label class="address-field">
+      Project address
+      <input id="address" type="text" placeholder="Enter an address..." />
+    </label>
+    <button type="submit" id="compare-btn">Compare</button>
+  </form>
+  <p id="status" class="status"></p>
+
+  <div id="draw-controls" class="draw-controls" hidden>
+    <p id="draw-instructions"></p>
+    <div class="draw-stats">Points drawn: <strong id="draw-point-count">0</strong></div>
+    <div class="draw-buttons">
+      <button type="button" id="draw-undo">Undo Last</button>
+      <button type="button" id="draw-finish">Finish Drawing</button>
+      <button type="button" id="draw-calculate">Calculate Diversity Index</button>
+      <button type="button" id="draw-clear">Clear &amp; Restart</button>
+    </div>
+  </div>
+
+  <main>
+    <section class="map-panel">
+      <h2>PST data</h2>
+      <div id="map-pst" class="map"></div>
+    </section>
+    <section class="map-panel">
+      <h2>OSM data</h2>
+      <div id="map-osm" class="map"></div>
+    </section>
+  </main>
+
+  <section id="results" class="results"></section>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="geo_utils.js"></script>
+  <script src="data.js"></script>
+  <script src="calc.js"></script>
+  <script src="map.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
