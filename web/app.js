@@ -172,10 +172,7 @@ function landUseCard(question, jurisdiction, lon, lat, matchedAddress, pst, osm,
   const osmBlock =
     osm.entropyNats == null
       ? `<p class="unavailable">No OSM landuse polygon intersects the drawn project area.</p>`
-      : `<p>Shannon entropy of landuse-category area: <strong>${fmt(osm.entropyNats, 3)} nats</strong> across ${osm.categories.length} categor${
-          osm.categories.length === 1 ? "y" : "ies"
-        }.</p>
-         <table class="breakdown"><thead><tr><th>Landuse</th><th>Area</th><th>Share</th></tr></thead><tbody>${osmRows}</tbody></table>`;
+      : `<table class="breakdown"><thead><tr><th>Landuse</th><th>Area</th><th>Share</th></tr></thead><tbody>${osmRows}</tbody></table>`;
 
   return `
     <div class="result-card">
